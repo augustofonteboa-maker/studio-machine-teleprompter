@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teleprompter · VSL Studio Machine v3 · 12 min</title>
+<style>
+@font-face{font-family:PolySans;src:url(fonts/polysans-400.woff2) format("woff2");font-weight:400}
+@font-face{font-family:PolySans;src:url(fonts/polysans-600.woff2) format("woff2");font-weight:600}
+@font-face{font-family:PolySans;src:url(fonts/polysans-800.woff2) format("woff2");font-weight:800}
+:root{--noite:#1f0c33;--limao:#D4FF3A;--tam:56px;--larg:1100px;--linha:50vh}
+*{box-sizing:border-box}
+html,body{margin:0;background:#000;color:#fff;font-family:PolySans,system-ui,sans-serif}
+#barra{position:fixed;inset:0 0 auto 0;z-index:5;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:var(--noite);border-bottom:1px solid #ffffff22;font-size:14px}
+#barra b{color:var(--limao);font-weight:800;letter-spacing:.02em}
+#barra button{font:inherit;background:#ffffff14;color:#fff;border:1px solid #ffffff30;border-radius:8px;padding:7px 12px;cursor:pointer}
+#barra button.on{background:var(--limao);color:var(--noite);border-color:var(--limao);font-weight:600}
+#barra label{display:flex;gap:6px;align-items:center;opacity:.85}
+#barra input[type=range]{accent-color:var(--limao);width:120px}
+#barra select{font:inherit;font-size:13px;background:#ffffff14;color:#fff;border:1px solid #ffffff30;border-radius:8px;padding:6px 8px;max-width:210px}
+#barra select option{color:#000}
+#ouvir.on{background:#ff8a3d;border-color:#ff8a3d;color:#1f0c33}
+.l{cursor:pointer}
+#barra .dica{opacity:.55;margin-left:auto;font-size:12px}
+#palco{padding:var(--linha) 0 calc(120vh - var(--linha));max-width:var(--larg);margin:0 auto}
+#barra.baixo{inset:auto 0 0 0;border-bottom:0;border-top:1px solid #ffffff22}
+body.sem-barra #barra{display:none}
+#mostrar{display:none;position:fixed;right:12px;bottom:12px;z-index:7;font:13px PolySans,sans-serif;background:#ffffff14;color:#fff;border:1px solid #ffffff30;border-radius:8px;padding:6px 10px;cursor:pointer;opacity:.5}
+body.sem-barra #mostrar{display:block}
+#palco.espelho{transform:scaleX(-1)}
+.b{padding:0 40px;margin-bottom:1.4em}
+.bh{display:flex;gap:14px;align-items:baseline;border-top:2px solid var(--limao);padding-top:14px;margin:0 0 .6em;font-size:18px;color:var(--limao)}
+.bh .num{font-weight:800}.bh .tt{font-weight:600;flex:1}.bh .tm{opacity:.7;font-size:15px}
+.vis{display:none;font-size:17px;line-height:1.5;background:#ffffff0d;border-left:3px solid var(--limao);padding:10px 14px;margin:0 0 1em;color:#ddd}
+.vis b{color:var(--limao);margin-right:6px}
+.l{font-size:var(--tam);line-height:1.32;margin:0 0 .5em;font-weight:600;opacity:.42;transition:opacity .25s}
+.l.agora{opacity:1}
+body.roteiro .vis{display:block}
+body.roteiro .l{font-size:24px;opacity:1;font-weight:400;margin:0 0 .35em}
+body.roteiro #palco{padding-top:90px}
+body.roteiro #guia{display:none}
+#guia{position:fixed;left:0;right:0;top:var(--linha);height:0;border-top:2px dashed #D4FF3A88;pointer-events:none;z-index:4}
+#guia:before{content:"▶";position:absolute;left:6px;top:-15px;color:var(--limao);font-size:20px}
+#alca{position:absolute;right:10px;top:-17px;pointer-events:auto;cursor:ns-resize;touch-action:none;user-select:none;background:var(--limao);color:var(--noite);font:600 12px PolySans,sans-serif;border-radius:20px;padding:8px 12px;opacity:.85}
+#alca:hover{opacity:1}
+body.rolando #alca{opacity:.25}
+#prog{position:fixed;left:0;bottom:0;height:5px;}
+body.barra-baixo #prog{bottom:auto;top:0}
+#prog{background:var(--limao);width:0;z-index:6}
+#tempo{font-variant-numeric:tabular-nums}
+@media (max-width:700px){:root{--tam:36px}.b{padding:0 18px}#barra .dica{display:none}}
+@media (prefers-reduced-motion:reduce){.l{transition:none}}
+</style>
+</head>
+<body>
+<div id="barra" role="toolbar" aria-label="Controles do teleprompter">
+  <b>STUDIO MACHINE · VSL v3 · 12 min</b>
+  <button id="play" class="on" aria-pressed="false">▶ Rolar (espaço)</button>
+  <button id="ouvir" aria-pressed="false">🔊 Ouvir (O)</button>
+  <label>Voz <select id="voz" aria-label="Voz"></select></label>
+  <label>Fala <input id="fala" type="range" min="50" max="200" step="5" value="100" aria-label="Velocidade da voz"><span id="falav">1.0x</span></label>
+  <label>Velocidade <input id="vel" type="range" min="10" max="160" value="62" aria-label="Velocidade"><span id="velv">62</span></label>
+  <label>Letra <input id="tam" type="range" min="28" max="110" value="56" aria-label="Tamanho da letra"></label>
+  <label>Linha de leitura <input id="lin" type="range" min="3" max="90" value="50" aria-label="Altura da linha de leitura"><span id="linv">50%</span></label>
+  <button id="pos" aria-pressed="false">Barra embaixo</button>
+  <button id="esconde">Esconder barra (H)</button>
+  <button id="esp" aria-pressed="false">Espelhar (M)</button>
+  <button id="modo" aria-pressed="false">Ver roteiro de edição</button>
+  <button id="topo">Voltar ao início (R)</button>
+  <span id="tempo">0:00</span>
+  <span class="dica">1773 palavras · 11:26 a 12:13 · ↑↓ velocidade · ←→ sobe e desce a linha · 1 a 9 e 0 (=10) pulam de bloco · O ouve · com a voz ligada, ↑↓ ou + − mudam a velocidade da voz · clique numa frase para ouvir dali</span>
+</div>
+<div id="guia"><span id="alca" title="Arraste para subir ou descer a linha de leitura">⇕ arraste a linha</span></div>
+<button id="mostrar">mostrar barra (H)</button>
+<main id="palco">
+<section class="b" id="b1" data-n="1">
+<header class="bh"><span class="num">01</span><span class="tt">Quatrocentos de um lado, dez do outro</span><span class="tm">0:00–1:24 · 205 palavras</span></header>
+<aside class="vis"><b>Na tela</b> Abre direto no Cabeção: vídeo do hub com o recibo &#x27;quase R$ 400&#x27; carimbado e o refeito ao lado com &#x27;≤ R$ 10 · Claude + Gemini&#x27;. Em &#x27;direção&#x27;, a palavra escrita na tela. Em &#x27;criativo, motion, vídeo e foto&#x27;, 4 peças rápidas, uma de cada canal (fitas da página). Em &#x27;Studio Machine&#x27;, o logo pequeno no canto.</aside>
+<p class="l">Esse vídeo custou quase quatrocentos reais num hub de IA, de tanto teste que um parceiro meu precisou pagar até ele ficar pronto.</p>
+<p class="l">Eu peguei o mesmo vídeo e refiz gastando no máximo dez reais, com o Claude e o Gemini.</p>
+<p class="l">A diferença entre os dois estava na direção que veio antes de gerar a primeira cena.</p>
+<p class="l">E é essa direção que eu vou te mostrar nos próximos minutos, em criativo, em motion, em vídeo e em foto.</p>
+<p class="l">Eu sou o Augusto Fonte, sou designer há mais de oito anos, e tudo o que eu vou te mostrar aqui eu fiz dentro das aulas do Studio Machine, com o erro e o ajuste aparecendo na tela.</p>
+<p class="l">Esse vídeo é pra quem vende na internet, ou está começando agora, e quer fazer as próprias peças com IA, com o próprio rosto e gastando pouco.</p>
+<p class="l">Se você procura um botão que faz tudo sozinho sem você pensar em nada, pode fechar, porque aqui quem dirige é você.</p>
+<p class="l">No final eu vou te mostrar o que aconteceu quando eu postei uma novelinha feita desse jeito.</p>
+<p class="l">Mas antes eu quero te mostrar por que a sua IA sai genérica, mesmo quando você faz tudo o que o tutorial manda.</p>
+</section>
+<section class="b" id="b2" data-n="2">
+<header class="bh"><span class="num">02</span><span class="tt">A vitrine</span><span class="tm">1:24–2:49 · 205 palavras</span></header>
+<aside class="vis"><b>Na tela</b> Os dias da semana como cartões (SEG a SEX). Celular salvando um Reel; ChatGPT gerando algo genérico; contador de crédito zerando. Em &#x27;curso&#x27;, uma página de venda linda com a aula básica atrás. Em &#x27;hub&#x27;, o recibo dos R$ 400 de novo. Em &#x27;vitrine&#x27;, uma vitrine iluminada com a peça pronta e a direção escondida atrás de uma cortina.</aside>
+<p class="l">Repara se essa semana parece com a sua.</p>
+<p class="l">Na segunda você vê um Reel de IA absurdo e salva pra fazer depois.</p>
+<p class="l">Na terça você abre o ChatGPT, pede uma coisa parecida, e sai genérico, com aquela cara de IA que todo mundo reconhece.</p>
+<p class="l">Na quarta você tenta outra IA e gasta crédito ajustando o prompt, na quinta o crédito acaba, e na sexta você vê outro Reel absurdo e pensa que isso não é pra você.</p>
+<p class="l">Aí você procura ajuda, e o que aparece é um curso com o resultado mais bonito do mercado na página de venda.</p>
+<p class="l">Você compra, e lá dentro a aula ensina o básico da ferramenta, ou ensina usando o modelo mais caro que existe, que custa por mês mais do que você pagou no curso.</p>
+<p class="l">Ou aparece o hub de IA, com tudo num lugar só, só que cada teste cobra, e foi num hub desses que aquele vídeo custou quase quatrocentos reais.</p>
+<p class="l">Eu chamo isso de vitrine: te mostram a peça pronta e escondem tudo o que veio antes dela.</p>
+<p class="l">E quem fica preso na vitrine conclui que a IA não chega lá, ou que o problema é o tamanho do bolso, e eu também já pensei assim.</p>
+</section>
+<section class="b" id="b3" data-n="3">
+<header class="bh"><span class="num">03</span><span class="tt">O que vem antes do prompt</span><span class="tm">2:49–4:21 · 222 palavras</span></header>
+<aside class="vis"><b>Na tela</b> Criativos antigos (2019) e a parede de peças do projeto (fitas de filme da página). Telas de IA errando (letra torta, personagem mudando de cara). Os 3 passos entram como cartões: DIREÇÃO ANTES · TESTE BARATO · MULTIPLICA. Em &#x27;mesa de som&#x27;, a mesa do Studio Machine com três rótulos: A IA toca · O Claude regula · Você dirige.</aside>
+<p class="l">Eu comecei em dois mil e dezenove como designer de criativo, numa época em que anúncio com muito texto nem passava.</p>
+<p class="l">Num projeto só, em dez meses, eu fiz mais de duas mil peças, e cada uma delas passou pela minha mão.</p>
+<p class="l">Quando a IA chegou, eu testei tudo, gastei crédito, e vi a IA desenhar letra torta e trocar o rosto do personagem de uma cena pra outra.</p>
+<p class="l">Até que eu percebi que eu estava fazendo com a IA o que eu nunca fiz no Figma, que é abrir o programa antes de saber o que eu ia criar.</p>
+<p class="l">Então eu levei pra IA o jeito que eu já trabalhava no design, e isso virou o meu método em três passos.</p>
+<p class="l">Primeiro, a direção vem antes de gerar qualquer coisa.</p>
+<p class="l">Segundo, o teste é barato: a cena mais difícil primeiro, na qualidade mais baixa, com duas IAs lado a lado e conta grátis sempre que dá.</p>
+<p class="l">Terceiro, o que deu certo vira a peça-mãe, e a partir dela você multiplica gastando menos.</p>
+<p class="l">E quem segura tudo isso na ordem certa é o Claude, que comanda o ChatGPT, o Gemini e o Flow pra você.</p>
+<p class="l">É como uma mesa de som: a IA é o instrumento, o Claude é o técnico que regula cada canal, e quem dirige a música é você.</p>
+</section>
+<section class="b" id="b4" data-n="4">
+<header class="bh"><span class="num">04</span><span class="tt">O Studio Machine</span><span class="tm">4:21–4:57 · 88 palavras</span></header>
+<aside class="vis"><b>Na tela</b> Logo do Studio Machine grande. A mesa com os 4 faders subindo nas cores dos canais (violeta, rosa, verde, laranja). Em &#x27;o que eu mostro é o que eu ensino&#x27;, a frase escrita.</aside>
+<p class="l">Foi assim que nasceu o Studio Machine, que é essa mesa de som com quatro canais, um pra cada formato que você precisa: criativo, motion, vídeo e foto.</p>
+<p class="l">Cada canal é um curso, com aula curta em que você faz junto, os pedidos prontos na ordem certa e o meu processo inteiro aparecendo na tela.</p>
+<p class="l">E tudo o que você vê na página do Studio Machine foi feito dentro dessas aulas, porque o que eu mostro é o que eu ensino.</p>
+<p class="l">Deixa eu te mostrar cada canal funcionando.</p>
+</section>
+<section class="b" id="b5" data-n="5">
+<header class="bh"><span class="num">05</span><span class="tt">Canal um, criativo</span><span class="tm">4:57–5:54 · 136 palavras</span></header>
+<aside class="vis"><b>Na tela</b> Fader violeta aceso. Criativo do Sérum Áurea (produto fictício da aula) montado em camadas: copy marcada, referências, 3 cores + 3 fontes, texto diagramado, imagem entrando por baixo. Duas IAs lado a lado.</aside>
+<p class="l">O primeiro canal é o de criativos, e ele começa antes do Figma, antes do Canva e antes de qualquer prompt.</p>
+<p class="l">Você lê a copy e separa o que importa, busca referência dentro e fora do seu nicho, e monta uma identidade pequena, com três cores e até três fontes.</p>
+<p class="l">Depois você diagrama o texto primeiro, e só então gera a imagem, testando em duas IAs e ficando com a melhor.</p>
+<p class="l">Por isso a letra nunca sai torta: quem escreve o texto é o layout, e a IA só faz a imagem.</p>
+<p class="l">Os criativos das aulas partem do zero, de produtos que nem existem, então você vê a peça nascer da ideia até o arquivo exportado e animado.</p>
+<p class="l">É o jeito que eu trabalho há mais de oito anos, agora com a IA fazendo a imagem.</p>
+</section>
+<section class="b" id="b6" data-n="6">
+<header class="bh"><span class="num">06</span><span class="tt">Canal dois, motion</span><span class="tm">5:54–6:54 · 146 palavras</span></header>
+<aside class="vis"><b>Na tela</b> Fader rosa aceso. A skill Motion Studio na tela; Opus fazendo a peça-mãe, Sonnet multiplicando em formatos. Relógio &#x27;~1 h&#x27; com xícara de café. Trecho do erro do áudio com ruído (selo &#x27;erro que ficou na aula&#x27;). Motions das aulas passando rápido.</aside>
+<p class="l">O segundo canal é motion graphics com o Claude, e o que você aprende aqui é o meu jeito de fazer motion, sem precisar dominar programa nenhum.</p>
+<p class="l">Eu transformei esse jeito numa skill, a Motion Studio, que o Claude segue toda vez que você pede uma animação.</p>
+<p class="l">O modelo mais forte entra só até a peça-mãe ficar certa, e depois o mais leve multiplica, em mais roteiros e mais formatos, gastando menos.</p>
+<p class="l">Num dos testes das aulas, o Claude fez quatro roteiros e as versões deles em cerca de uma hora, enquanto eu tomava café.</p>
+<p class="l">E o erro ficou na aula também, porque o áudio que eu gravei saiu com ruído, e é com esse tipo de coisa que você aprende de verdade.</p>
+<p class="l">Os motions das próprias aulas foram feitos assim, conversando com o Claude.</p>
+<p class="l">Pra esse canal e pro próximo, você precisa do Claude Pro.</p>
+</section>
+<section class="b" id="b7" data-n="7">
+<header class="bh"><span class="num">07</span><span class="tt">Canal três, vídeo no automático</span><span class="tm">6:54–8:14 · 192 palavras</span></header>
+<aside class="vis"><b>Na tela</b> Fader verde aceso. Cabeção lado a lado com o recibo (roteiro pelo Claude, imagens e cenas no Gemini). Os 4 passos como checklist. Contador do Flow 950 → 782 (P06, selo &#x27;plano pago do Google&#x27;) com os 7 vídeos de TikTok Shop. O Vigia: relógio &#x27;limite volta às 21:48&#x27; e a tela continuando sozinha.</aside>
+<p class="l">O terceiro canal é o Piloto Automático, e foi aqui que aquele vídeo de quatrocentos reais virou um de dez.</p>
+<p class="l">Qualidade o hub tinha de sobra, e o que encareceu foi testar no escuro, com cada tentativa cobrando.</p>
+<p class="l">Na minha mesa, o Claude escreveu o roteiro antes, o Gemini fez as imagens e as cenas, e saiu por no máximo dez reais, sem contar as assinaturas que eu já pagava.</p>
+<p class="l">Nas aulas a regra é sempre a mesma: roteiro aprovado antes de qualquer imagem, a cena mais difícil primeiro, na qualidade mais baixa, e imagem antes de vídeo.</p>
+<p class="l">Em outro teste, sete vídeos de TikTok Shop custaram cento e sessenta e oito créditos do Flow, vinte e quatro por vídeo, e todos saíram de primeira.</p>
+<p class="l">E pra você não ficar de babá da tela, existe o Vigia, um pedido pronto que fica de olho no limite da IA: quando o limite estoura, ele anota a hora, espera e continua sozinho quando o limite volta.</p>
+<p class="l">Você dá o contexto uma vez, o Claude trabalha no Flow e no Gemini pelo navegador, e no fim você entra com o seu olhar pro ajuste fino.</p>
+</section>
+<section class="b" id="b8" data-n="8">
+<header class="bh"><span class="num">08</span><span class="tt">Canal quatro, foto de estúdio</span><span class="tm">8:14–8:59 · 110 palavras</span></header>
+<aside class="vis"><b>Na tela</b> Fader laranja aceso. Antes × depois: foto de celular → foto de estúdio. Folha dos 5 ângulos. Referência do Pinterest e o resultado; Gemini × ChatGPT lado a lado. ATENÇÃO: a frase &#x27;a foto minha que aparece nesse vídeo começou como uma foto de celular&#x27; só vale se a foto usada no vídeo for feita pelo método do Photo Studio; se não for, corte a linha.</aside>
+<p class="l">O quarto canal é o Photo Studio, que derruba a ideia de que conta grátis não faz foto boa.</p>
+<p class="l">Você parte de uma foto de celular com fundo limpo e sai com foto de estúdio, fundo infinito, em cinco ângulos, mantendo o seu rosto.</p>
+<p class="l">Depois você pega uma referência do Pinterest e se coloca nela, testando no Gemini e no ChatGPT e ficando com a que parece mais foto de verdade.</p>
+<p class="l">Tudo isso no plano grátis, e dá pra fazer pelo próprio celular.</p>
+<p class="l">A foto minha que aparece nesse vídeo começou assim, como uma foto de celular.</p>
+<p class="l">Quanto mais você testa, melhor fica, e aqui o teste não custa nada.</p>
+</section>
+<section class="b" id="b9" data-n="9">
+<header class="bh"><span class="num">09</span><span class="tt">A mesa inteira</span><span class="tm">8:59–10:04 · 156 palavras</span></header>
+<aside class="vis"><b>Na tela</b> A mesa com os 4 canais acesos. Bônus como caixa fechada. Recibos empilhando (R$ 400, US$ 59/mês em nov/2026, &#x27;por peça&#x27;); nenhum preço do Studio Machine na tela. CTA com o botão verde-limão.</aside>
+<p class="l">Então são quatro canais na mesma mesa: criativo, motion, vídeo e foto.</p>
+<p class="l">Você não precisa fazer tudo de uma vez: sobe o canal do que precisa hoje e turbina a gosto depois.</p>
+<p class="l">Tem também um bônus que eu vou deixar você descobrir lá dentro, e quando surgir uma IA que valha a pena, eu gravo e coloco lá também.</p>
+<p class="l">Agora põe na ponta do lápis.</p>
+<p class="l">Um vídeo num hub custou quase quatrocentos reais, e quando eu gravei a aula, em novembro, um hub desses começava em cinquenta e nove dólares por mês.</p>
+<p class="l">Designer, editor e motion designer cobram por peça, e cada ajuste volta pro fim da fila.</p>
+<p class="l">Só o curso de motion, sozinho, custava o mesmo que hoje custa a mesa inteira, com os quatro canais.</p>
+<p class="l">E a mesa inteira custa menos do que aquele vídeo de quatrocentos reais.</p>
+<p class="l">Toca no botão verde-limão aqui embaixo e faz a sua primeira foto de estúdio ainda hoje.</p>
+</section>
+<section class="b" id="b10" data-n="10">
+<header class="bh"><span class="num">10</span><span class="tt">A novelinha</span><span class="tm">10:04–11:02 · 140 palavras</span></header>
+<aside class="vis"><b>Na tela</b> O Reel do almoço com as tias tocando, selo &#x27;animado em modelo pago&#x27;. A mesa com o fader do &#x27;instrumento caro&#x27; subindo só no fim. Print real dos insights: 20.448 visualizações, 98,2% não seguidores, 16.306 contas alcançadas (Instagram, 16/12/2026).</aside>
+<p class="l">Eu te prometi a novelinha.</p>
+<p class="l">No dia nove de dezembro eu postei um almoço de domingo, com as tias querendo saber o que eu faço da vida.</p>
+<p class="l">Roteiro primeiro, direção antes de gerar qualquer cena, e a minha voz clonada.</p>
+<p class="l">Essa eu animei num modelo pago, só que ele entrou no fim, quando o roteiro, a voz e a direção já estavam prontos.</p>
+<p class="l">É a mesa de som de novo: o instrumento caro só toca quando a música já está escrita.</p>
+<p class="l">Em sete dias foram mais de vinte mil visualizações, noventa e oito por cento de gente que não me seguia, e mais de dezesseis mil pessoas alcançadas.</p>
+<p class="l">Esse número é de uma peça minha, sem promessa nenhuma pra sua.</p>
+<p class="l">Eu conto ele pra você ver até onde chega uma peça dirigida, que começou numa ideia de almoço de família.</p>
+</section>
+<section class="b" id="b11" data-n="11">
+<header class="bh"><span class="num">11</span><span class="tt">Sete dias e o Reel salvo</span><span class="tm">11:02–12:13 · 173 palavras</span></header>
+<aside class="vis"><b>Na tela</b> Selo &#x27;7 dias de garantia&#x27; grande. Perguntas escritas na tela. O Reel salvo do bloco 2 voltando na pasta de salvos do celular. Botão verde-limão. Fecho na assinatura &#x27;A IA executa. A direção é sua.&#x27;</aside>
+<p class="l">Você tem sete dias de garantia pra entrar, fazer a sua primeira foto de estúdio e o seu primeiro motion.</p>
+<p class="l">Se não for pra você, pede o reembolso e recebe todo o seu dinheiro de volta.</p>
+<p class="l">Se você está pensando &quot;já comprei curso e parei na aula três&quot;, aqui a aula é curta e você sai dela com uma peça pronta, então começa por um canal só.</p>
+<p class="l">Se está pensando &quot;eu não sei design&quot;, os criativos das aulas começam do zero, e o texto entra no layout com cara de marca.</p>
+<p class="l">E se você vende serviço, os criativos das aulas são de um produto e de um serviço.</p>
+<p class="l">Lembra do Reel que você salvou na segunda?</p>
+<p class="l">Ele ainda está lá, na sua pasta de salvos, e pode continuar sendo só mais um na pasta ou virar a primeira peça que você posta com o seu nome.</p>
+<p class="l">Toca no botão verde-limão aqui embaixo e começa pelo canal que você precisa hoje.</p>
+<p class="l">A IA executa, e a direção é sua.</p>
+<p class="l">Te vejo lá dentro. Falou!</p>
+</section>
+<p class="l" style="text-align:center;opacity:.6">— fim —</p>
+</main>
+<div id="prog"></div>
+<script>
+const $=s=>document.querySelector(s), palco=$('#palco'), linhas=[...document.querySelectorAll('.l')];
+let rolando=false, vel=62, ult=0, acumulado=0, t0=null, gasto=0, linha=50;
+const salvo=JSON.parse(localStorage.getItem('tp-sm')||'{}');
+function guarda(){localStorage.setItem('tp-sm',JSON.stringify({vel,linha,tam:+$('#tam').value,voz:$('#voz').value,fala:+$('#fala').value,esp:palco.classList.contains('espelho'),baixo:$('#barra').classList.contains('baixo'),sem:document.body.classList.contains('sem-barra')}))}
+const linhaPx=()=>innerHeight*linha/100;
+function setLinha(v,manter){const antes=linhaPx();linha=Math.max(3,Math.min(90,Math.round(v)));document.documentElement.style.setProperty('--linha',linha+'vh');$('#lin').value=linha;$('#linv').textContent=linha+'%';if(manter)window.scrollBy(0,antes-linhaPx());if(manter&&linha<15&&!$('#barra').classList.contains('baixo'))setBaixo(true);marca();guarda()}
+function passo(ts){
+  if(!rolando){ult=0;return}
+  if(ult){const dt=(ts-ult)/1000; acumulado+=vel*dt; if(acumulado>=1){window.scrollBy(0,Math.floor(acumulado)); acumulado-=Math.floor(acumulado)} gasto+=dt; mostraTempo()}
+  ult=ts; requestAnimationFrame(passo);
+}
+function mostraTempo(){const s=Math.floor(gasto);$('#tempo').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function alterna(){rolando=!rolando;document.body.classList.toggle('rolando',rolando);$('#play').textContent=rolando?'❚❚ Pausar (espaço)':'▶ Rolar (espaço)';$('#play').setAttribute('aria-pressed',rolando);if(rolando)requestAnimationFrame(passo)}
+function setVel(v){vel=Math.max(10,Math.min(160,v));$('#vel').value=vel;$('#velv').textContent=vel;guarda()}
+$('#play').onclick=alterna;
+$('#vel').oninput=e=>setVel(+e.target.value);
+$('#tam').oninput=e=>{document.documentElement.style.setProperty('--tam',e.target.value+'px');guarda()};
+$('#lin').oninput=e=>setLinha(+e.target.value,true);
+function setBaixo(on){$('#barra').classList.toggle('baixo',on);document.body.classList.toggle('barra-baixo',on);$('#pos').textContent=on?'Barra em cima':'Barra embaixo';$('#pos').setAttribute('aria-pressed',on);guarda()}
+$('#pos').onclick=()=>setBaixo(!$('#barra').classList.contains('baixo'));
+function escondeBarra(){document.body.classList.toggle('sem-barra');guarda()}
+$('#esconde').onclick=escondeBarra;$('#mostrar').onclick=escondeBarra;
+(()=>{const a=$('#alca');let arr=false;a.addEventListener('pointerdown',e=>{arr=true;a.setPointerCapture(e.pointerId);e.preventDefault()});a.addEventListener('pointermove',e=>{if(arr)setLinha(e.clientY/innerHeight*100,true)});const fim=()=>arr=false;a.addEventListener('pointerup',fim);a.addEventListener('pointercancel',fim)})();
+$('#esp').onclick=()=>{palco.classList.toggle('espelho');const on=palco.classList.contains('espelho');$('#esp').classList.toggle('on',on);$('#esp').setAttribute('aria-pressed',on);guarda()};
+$('#modo').onclick=()=>{document.body.classList.toggle('roteiro');const on=document.body.classList.contains('roteiro');$('#modo').textContent=on?'Voltar ao teleprompter':'Ver roteiro de edição';$('#modo').setAttribute('aria-pressed',on);if(on&&rolando)alterna()};
+$('#topo').onclick=()=>{window.scrollTo(0,0);gasto=0;mostraTempo()};
+addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;
+  if(e.target.tagName==='SELECT')return;
+  if(e.code==='Space'){e.preventDefault();if(fala.on)paraFala();else alterna()}
+  else if(e.key==='o'||e.key==='O')$('#ouvir').click();
+  else if(e.key==='ArrowUp'){e.preventDefault();if(fala.on)mudaFala(10);else setVel(vel+4)}
+  else if(e.key==='ArrowDown'){e.preventDefault();if(fala.on)mudaFala(-10);else setVel(vel-4)}
+  else if(e.key==='+'||e.key==='='){mudaFala(10)}
+  else if(e.key==='-'||e.key==='_'){mudaFala(-10)}
+  else if(e.key==='m'||e.key==='M')$('#esp').click();
+  else if(e.key==='h'||e.key==='H')escondeBarra();
+  else if(e.key==='ArrowLeft'){e.preventDefault();setLinha(linha-2,true)}
+  else if(e.key==='ArrowRight'){e.preventDefault();setLinha(linha+2,true)}
+  else if(e.key==='r'||e.key==='R')$('#topo').click();
+  else if(/^[0-9]$/.test(e.key)){const b=document.getElementById('b'+(e.key==='0'?'10':e.key));if(b){const rot=document.body.classList.contains('roteiro');const alvo=rot?b:b.querySelector('.l');if(fala.on){falaDe(linhas.indexOf(b.querySelector('.l')));return}window.scrollTo(0,alvo.getBoundingClientRect().top+scrollY-(rot?80:linhaPx()-4))}}
+});
+function marca(){
+  const y=linhaPx();let melhor=null,d=1e9;
+  for(const l of linhas){const r=l.getBoundingClientRect();if(r.top-4<=y&&r.bottom>=y){melhor=l;break}const dd=Math.abs(r.top-y);if(dd<d){d=dd;melhor=l}}
+  linhas.forEach(l=>l.classList.toggle('agora',l===melhor));
+  const max=document.documentElement.scrollHeight-innerHeight;$('#prog').style.width=(max>0?scrollY/max*100:0)+'%';
+}
+addEventListener('scroll',marca,{passive:true});addEventListener('resize',marca);
+if(salvo.vel)setVel(salvo.vel);
+if(salvo.tam){$('#tam').value=salvo.tam;document.documentElement.style.setProperty('--tam',salvo.tam+'px')}
+if(salvo.esp)$('#esp').click();
+if(salvo.baixo)setBaixo(true);
+if(salvo.sem)document.body.classList.add('sem-barra');
+setLinha(salvo.linha||50,false);
+/* voz: lê frase por frase, rola até a linha de leitura e destaca */
+const fala={on:false,i:0,id:0,t:null};
+const temVoz='speechSynthesis' in window;
+function vozes(){if(!temVoz)return;const vs=speechSynthesis.getVoices().filter(v=>/^pt/i.test(v.lang));const sel=$('#voz');const atual=sel.value||salvo.voz;
+  sel.innerHTML=vs.map(v=>`<option value="${v.name}">${v.name.replace(/\s*\(.*\)/,'')} · ${v.lang}</option>`).join('');
+  const pref=vs.find(v=>v.name===atual)||vs.find(v=>/Google.*Brasil/i.test(v.name))||vs.find(v=>/Luciana/.test(v.name))||vs.find(v=>/pt.BR/i.test(v.lang))||vs[0];if(pref)sel.value=pref.name}
+if(temVoz){speechSynthesis.onvoiceschanged=vozes;vozes()}else{$('#ouvir').disabled=true;$('#ouvir').textContent='Sem voz neste navegador'}
+function setFala(v){$('#fala').value=v;$('#falav').textContent=(v/100).toFixed(1)+'x'}
+if(salvo.fala)setFala(salvo.fala);
+let refala=null;
+function aplicaFala(){clearTimeout(refala);refala=setTimeout(()=>{if(fala.on)falaDe(fala.i)},250)}
+function mudaFala(d){setFala(Math.max(50,Math.min(200,+$('#fala').value+d)));guarda();aplicaFala()}
+$('#fala').oninput=e=>{setFala(+e.target.value);guarda();aplicaFala()};
+$('#voz').onchange=()=>{guarda();if(fala.on)falaDe(fala.i)};
+function vaiPara(l){window.scrollTo({top:l.getBoundingClientRect().top+scrollY-(linhaPx()-4),behavior:'smooth'})}
+function upd(){$('#ouvir').classList.toggle('on',fala.on);$('#ouvir').textContent=fala.on?'■ Parar voz (O)':'🔊 Ouvir (O)';$('#ouvir').setAttribute('aria-pressed',fala.on)}
+function falaLinha(id){
+  if(!fala.on||id!==fala.id)return;
+  if(fala.i>=linhas.length-1){paraFala();return}
+  const l=linhas[fala.i];vaiPara(l);
+  const u=new SpeechSynthesisUtterance(l.textContent);u.lang='pt-BR';
+  const v=speechSynthesis.getVoices().find(v=>v.name===$('#voz').value);if(v)u.voice=v;
+  u.rate=+$('#fala').value/100;
+  u.onend=()=>{if(id!==fala.id)return;const prox=linhas[fala.i+1];const pausa=prox&&prox.closest('.b')!==l.closest('.b')?800:180;fala.i++;fala.t=setTimeout(()=>falaLinha(id),pausa)};
+  u.onerror=e=>{if(id!==fala.id||e.error==='interrupted'||e.error==='canceled')return;fala.i++;falaLinha(id)};
+  speechSynthesis.speak(u);
+}
+function falaDe(i){if(!temVoz)return;if(rolando)alterna();clearTimeout(fala.t);fala.id++;speechSynthesis.cancel();fala.i=Math.max(0,i);fala.on=true;upd();const id=fala.id;setTimeout(()=>falaLinha(id),60)}
+function paraFala(){fala.on=false;fala.id++;clearTimeout(fala.t);if(temVoz)speechSynthesis.cancel();upd()}
+$('#ouvir').onclick=()=>fala.on?paraFala():falaDe(linhas.findIndex(l=>l.classList.contains('agora')));
+linhas.forEach((l,i)=>l.addEventListener('click',()=>{if(document.body.classList.contains('roteiro'))return;falaDe(i)}));
+addEventListener('beforeunload',()=>{if(temVoz)speechSynthesis.cancel()});
+</script>
+</body>
+</html>
